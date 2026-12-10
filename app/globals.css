@@ -1,8 +1,13 @@
+
 @import "tailwindcss";
 
+/* ==========================================
+   GLOBAL
+========================================== */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #080814;
+  --foreground: #ffffff;
 }
 
 @theme inline {
@@ -12,22 +17,25 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
 }
 
 body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
 
-/* =================================
-   GITHUB WRAPPED THEME SYSTEM
-================================= */
+/* ==========================================
+   DARK MODE
+========================================== */
 
 .dark-theme {
   --page-bg: #080814;
@@ -43,79 +51,234 @@ body {
   color-scheme: dark;
 }
 
+/* ==========================================
+   LIGHT MODE
+========================================== */
+
 .light-theme {
-  --page-bg: #f5f3ff;
-  --panel-bg: #ffffff;
-  --card-bg: #ffffff;
-  --border-color: #e2dced;
-  --main-text: #292340;
-  --secondary-text: #69647e;
-  --track-bg: #e9e5f5;
+  --page-bg: #f8f3ff;
+  --panel-bg: rgba(255, 255, 255, 0.30);
+  --card-bg: rgba(255, 255, 255, 0.42);
+  --border-color: rgba(125, 95, 155, 0.20);
+  --main-text: #352746;
+  --secondary-text: #766783;
+  --track-bg: rgba(125, 95, 155, 0.16);
 
   background: var(--page-bg);
   color: var(--main-text);
   color-scheme: light;
 }
 
-.dark-theme,
-.light-theme {
-  transition: background-color 250ms ease, color 250ms ease;
+/* ==========================================
+   DASHBOARD BACKGROUND
+   IMPORTANT:
+   Do not assign a background to this element.
+   React controls its selected gradient inline.
+========================================== */
+
+#wrapped-dashboard {
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+  background-attachment: scroll;
 }
+
+/* ==========================================
+   SHARED COMPONENTS
+========================================== */
 
 .dashboard-panel,
-.stat-card,
-.profile-card {
-  background: var(--panel-bg);
-  border-color: var(--border-color);
+.profile-card,
+.stat-card {
   color: var(--main-text);
-  transition: background-color 250ms ease, border-color 250ms ease,
-    color 250ms ease;
+  border-color: var(--border-color);
+  transition:
+    background-color 250ms ease,
+    border-color 250ms ease,
+    color 250ms ease,
+    box-shadow 250ms ease,
+    transform 250ms ease;
 }
 
-.stat-card {
-  background: var(--card-bg);
+/* ==========================================
+   DARK CARDS
+========================================== */
+
+.dark-theme .profile-card {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-color);
 }
+
+.dark-theme .dashboard-panel {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-color);
+}
+
+.dark-theme .stat-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+}
+
+/* ==========================================
+   LIGHT CARDS
+========================================== */
+
+.light-theme .profile-card {
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid var(--border-color);
+  color: var(--main-text);
+  box-shadow: 0 8px 25px rgba(70, 45, 100, 0.07);
+}
+
+.light-theme .dashboard-panel {
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid var(--border-color);
+  color: var(--main-text);
+  box-shadow: 0 8px 25px rgba(70, 45, 100, 0.05);
+}
+
+.light-theme .stat-card {
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid var(--border-color);
+  color: var(--main-text);
+  box-shadow: 0 5px 18px rgba(70, 45, 100, 0.06);
+}
+
+.light-theme .stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(70, 45, 100, 0.11);
+}
+
+/* ==========================================
+   TEXT
+========================================== */
 
 .secondary-text {
   color: var(--secondary-text);
 }
 
+.light-theme h1,
+.light-theme h2,
+.light-theme h3,
+.light-theme h4 {
+  color: var(--main-text);
+}
+
+.light-theme .secondary-text {
+  color: var(--secondary-text);
+}
+
+/* BRAND GREEN */
+
+.light-theme .text-green-400,
+.light-theme .text-green-500 {
+  color: #079b59;
+}
+
+/* ==========================================
+   BUTTONS
+========================================== */
+
+.action-button {
+  background: var(--card-bg);
+  color: var(--main-text);
+  border: 1px solid var(--border-color);
+  transition: all 250ms ease;
+}
+
+.action-button:hover {
+  opacity: 0.85;
+  transform: translateY(-1px);
+}
+
+.light-theme .action-button,
+.light-theme .year-select {
+  background: rgba(255, 255, 255, 0.42);
+  color: var(--main-text);
+  border: 1px solid var(--border-color);
+  backdrop-filter: blur(12px);
+}
+
+/* SHARE AND DOWNLOAD */
+
+.light-theme button.bg-sky-600 {
+  background: #8fc8ef;
+  color: #17334b;
+}
+
+.light-theme button.bg-green-600 {
+  background: #91dcb5;
+  color: #16452f;
+}
+
+/* ==========================================
+   YEAR SELECTOR
+========================================== */
+
+.year-select {
+  background: var(--card-bg);
+  color: var(--main-text);
+  border: 1px solid var(--border-color);
+}
+
+.light-theme select option {
+  background: #f7f0ff;
+  color: #352746;
+}
+
+/* ==========================================
+   LANGUAGE BARS
+========================================== */
+
 .language-track {
   background: var(--track-bg);
 }
+
+.light-theme .language-track {
+  background: rgba(125, 95, 155, 0.18);
+}
+
+/* ==========================================
+   FOOTER
+========================================== */
 
 .footer-border {
   border-color: var(--border-color);
 }
 
-.action-button {
-  background: var(--card-bg);
-  color: var(--main-text);
-  border-color: var(--border-color);
-}
+/* ==========================================
+   CHART
+========================================== */
 
-.action-button:hover {
-  opacity: 0.8;
-}
-
-.year-select {
-  background: var(--card-bg);
-  color: var(--main-text);
-  border-color: var(--border-color);
-}
-
-.year-select option {
-  background: var(--page-bg);
-  color: var(--main-text);
-}
-
-/* Keep action button text readable in both themes */
-.light-theme button.bg-purple-600,
-.light-theme button.bg-sky-600 {
-  color: #ffffff;
-}
-
-/* Chart text */
 .light-theme .recharts-text {
-  fill: #69647e;
+  fill: var(--secondary-text);
+}
+
+/* ==========================================
+   TRANSITIONS
+========================================== */
+
+.dark-theme,
+.light-theme {
+  transition:
+    background-color 250ms ease,
+    color 250ms ease;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 640px) {
+  #wrapped-dashboard {
+    padding: 14px;
+  }
+
+  .profile-card {
+    padding: 20px;
+  }
+
+  .stat-card {
+    padding: 18px;
+  }
 }

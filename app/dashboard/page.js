@@ -12,6 +12,58 @@ const YearlyProgressChart = dynamic(
   { ssr: false }
 );
 
+// ==========================================
+// 7 GITIFY GRADIENT THEMES
+// ==========================================
+
+const gradientThemes = {
+  aurora: {
+    name: 'Aurora',
+    dark: 'radial-gradient(at 15% 15%, #065f46 0%, transparent 50%), radial-gradient(at 85% 85%, #064e3b 0%, transparent 50%), linear-gradient(135deg, #020617, #052e16)',
+    light: 'radial-gradient(at 15% 15%, #c5f5dc 0%, transparent 50%), radial-gradient(at 85% 85%, #c5e8d9 0%, transparent 50%), linear-gradient(135deg, #e6fff1, #d9f5e9)',
+  },
+
+  ocean: {
+    name: 'Deep Ocean',
+    dark: 'radial-gradient(at 15% 20%, #0369a1 0%, transparent 50%), radial-gradient(at 85% 80%, #1e40af 0%, transparent 50%), linear-gradient(135deg, #020617, #082f49)',
+    light: 'radial-gradient(at 15% 20%, #c5e7ff 0%, transparent 50%), radial-gradient(at 85% 80%, #cbdcff 0%, transparent 50%), linear-gradient(135deg, #e4f5ff, #e5ebff)',
+  },
+
+  sunset: {
+    name: 'Sunset',
+    dark: 'radial-gradient(at 15% 15%, #ea580c 0%, transparent 50%), radial-gradient(at 85% 85%, #be123c 0%, transparent 50%), linear-gradient(135deg, #431407, #1e1b4b)',
+    light: 'radial-gradient(at 15% 15%, #ffdab5 0%, transparent 50%), radial-gradient(at 85% 85%, #ffd0d9 0%, transparent 50%), linear-gradient(135deg, #fff0df, #ffe4ed)',
+  },
+
+  purple: {
+    name: 'Cosmic Purple',
+    dark: 'radial-gradient(at 15% 15%, #7e22ce 0%, transparent 50%), radial-gradient(at 85% 85%, #a21caf 0%, transparent 50%), linear-gradient(135deg, #0f172a, #2e1065)',
+    light: 'radial-gradient(at 15% 15%, #dfc5ff 0%, transparent 50%), radial-gradient(at 85% 85%, #f0c9f4 0%, transparent 50%), linear-gradient(135deg, #f2e6ff, #fce8f8)',
+  },
+
+  rose: {
+    name: 'Rose Gold',
+    dark: 'radial-gradient(at 15% 15%, #be185d 0%, transparent 50%), radial-gradient(at 85% 85%, #9f1239 0%, transparent 50%), linear-gradient(135deg, #292524, #4c0519)',
+    light: 'radial-gradient(at 15% 15%, #ffc9dc 0%, transparent 50%), radial-gradient(at 85% 85%, #f8d6ca 0%, transparent 50%), linear-gradient(135deg, #fff0f5, #ffe9df)',
+  },
+
+  midnight: {
+    name: 'Midnight',
+    dark: 'radial-gradient(at 15% 15%, #334155 0%, transparent 50%), radial-gradient(at 85% 85%, #1e293b 0%, transparent 50%), linear-gradient(135deg, #020617, #111827)',
+    light: 'radial-gradient(at 15% 15%, #d4d8ed 0%, transparent 50%), radial-gradient(at 85% 85%, #cbd8e9 0%, transparent 50%), linear-gradient(135deg, #edf0fa, #e3edf7)',
+  },
+
+  neon: {
+    name: 'Neon',
+    dark: 'radial-gradient(at 15% 15%, #059669 0%, transparent 50%), radial-gradient(at 85% 85%, #6d28d9 0%, transparent 50%), linear-gradient(135deg, #020617, #052e2b)',
+    light: 'radial-gradient(at 15% 15%, #c8f5dc 0%, transparent 50%), radial-gradient(at 85% 85%, #dfd0ff 0%, transparent 50%), linear-gradient(135deg, #e4fff2, #f0e8ff)',
+  },
+};
+
+// ==========================================
+// STAT CARD
+// ==========================================
+
 function StatCard({ title, value, description, icon }) {
   return (
     <div className="stat-card rounded-2xl border p-5">
@@ -33,6 +85,10 @@ function StatCard({ title, value, description, icon }) {
   );
 }
 
+// ==========================================
+// LOADING SCREEN
+// ==========================================
+
 function LoadingSkeleton() {
   return (
     <main className="min-h-screen bg-[#080814] text-white p-8">
@@ -53,34 +109,69 @@ function LoadingSkeleton() {
   );
 }
 
+// ==========================================
+// MAIN DASHBOARD
+// ==========================================
+
 export default function Dashboard() {
   const [username, setUsername] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
   const [theme, setTheme] = useState('dark');
+  const [gradientTheme, setGradientTheme] = useState('aurora');
   const [copied, setCopied] = useState(false);
+
   const [selectedYear, setSelectedYear] = useState(
     new Date().getFullYear()
   );
 
+  // ==========================================
+  // LOAD SAVED SETTINGS
+  // ==========================================
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+
     setUsername(params.get('username') || '');
 
-    const savedTheme = localStorage.getItem('github-wrapped-theme');
+    const savedTheme = localStorage.getItem(
+      'github-wrapped-theme'
+    );
+
+    const savedGradient = localStorage.getItem(
+      'gitify-gradient'
+    );
 
     if (savedTheme === 'light' || savedTheme === 'dark') {
       setTheme(savedTheme);
     }
+
+    if (savedGradient && gradientThemes[savedGradient]) {
+      setGradientTheme(savedGradient);
+    }
   }, []);
 
+  // Save light/dark mode
   useEffect(() => {
     localStorage.setItem('github-wrapped-theme', theme);
   }, [theme]);
 
+  // Save selected gradient
   useEffect(() => {
-    if (!username) return;
+    localStorage.setItem('gitify-gradient', gradientTheme);
+  }, [gradientTheme]);
+
+  // ==========================================
+  // FETCH GITHUB DATA
+  // ==========================================
+
+  useEffect(() => {
+    if (!username) {
+      setLoading(false);
+      return;
+    }
 
     let cancelled = false;
 
@@ -122,11 +213,23 @@ export default function Dashboard() {
     };
   }, [username, selectedYear]);
 
+  // ==========================================
+  // THEME CONTROLS
+  // ==========================================
+
   const toggleTheme = () => {
     setTheme((current) =>
       current === 'dark' ? 'light' : 'dark'
     );
   };
+
+  const handleGradientChange = (event) => {
+    setGradientTheme(event.target.value);
+  };
+
+  // ==========================================
+  // DOWNLOAD DASHBOARD
+  // ==========================================
 
   const downloadDashboard = async () => {
     const element = document.getElementById('wrapped-dashboard');
@@ -134,11 +237,21 @@ export default function Dashboard() {
     if (!element) return;
 
     try {
+      const activeGradient =
+        gradientThemes[gradientTheme] || gradientThemes.aurora;
+
+      const background =
+        theme === 'dark'
+          ? activeGradient.dark
+          : activeGradient.light;
+
       const image = await toPng(element, {
         cacheBust: true,
         pixelRatio: 2,
-        backgroundColor:
-          theme === 'dark' ? '#080814' : '#f5f3ff',
+        backgroundColor: theme === 'dark' ? '#080814' : '#f5f3ff',
+        style: {
+          background,
+        },
       });
 
       const link = document.createElement('a');
@@ -151,19 +264,30 @@ export default function Dashboard() {
     }
   };
 
+  // ==========================================
+  // COPY LINK
+  // ==========================================
+
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
+      await navigator.clipboard.writeText(
+        window.location.href
+      );
 
+      setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       alert('Unable to copy the link.');
     }
   };
 
+  // ==========================================
+  // SHARE ON X
+  // ==========================================
+
   const shareOnX = () => {
-    const message = `My Gitify ${selectedYear} is here! 🚀 Your GitHub story, on repeat.`;
+    const message =
+      `Check out my Gitify ${selectedYear} developer story! 🚀`;
 
     const url =
       `https://twitter.com/intent/tweet?text=${encodeURIComponent(message)}` +
@@ -171,6 +295,10 @@ export default function Dashboard() {
 
     window.open(url, '_blank', 'noopener,noreferrer');
   };
+
+  // ==========================================
+  // LOADING / ERROR STATES
+  // ==========================================
 
   if (!username && !error) {
     return <LoadingSkeleton />;
@@ -203,11 +331,20 @@ export default function Dashboard() {
     );
   }
 
+  // ==========================================
+  // PREPARE DATA
+  // ==========================================
+
   const user = data?.user || {};
   const stats = data?.stats || {};
 
-  const monthlyCommits = data?.monthlyCommits || [];
-  const languages = data?.languages || [];
+  const monthlyCommits = Array.isArray(data?.monthlyCommits)
+    ? data.monthlyCommits
+    : [];
+
+  const languages = Array.isArray(data?.languages)
+    ? data.languages
+    : [];
 
   const totalCommits = stats.totalCommits || 0;
   const totalRepos = stats.totalRepos || 0;
@@ -249,29 +386,87 @@ export default function Dashboard() {
     (_, index) => new Date().getFullYear() - index
   );
 
+  // ==========================================
+  // FIXED BACKGROUND SELECTION
+  // ==========================================
+
+  const activeGradient =
+    gradientThemes[gradientTheme] || gradientThemes.aurora;
+
+  // IMPORTANT: use dark/light because those are the
+  // actual property names in gradientThemes.
+  const selectedBackground =
+    theme === 'dark'
+      ? activeGradient.dark
+      : activeGradient.light;
+
+  // ==========================================
+  // DASHBOARD UI
+  // ==========================================
+
   return (
     <main
       className={`min-h-screen px-4 py-6 md:px-8 md:py-10 ${
         theme === 'dark' ? 'dark-theme' : 'light-theme'
       }`}
     >
-      <div id="wrapped-dashboard" className="max-w-6xl mx-auto">
+      <div
+        id="wrapped-dashboard"
+        className="max-w-6xl mx-auto rounded-3xl p-3 md:p-5"
+        style={{
+          background: selectedBackground,
+          backgroundAttachment: 'scroll',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+          color: theme === 'dark' ? '#ffffff' : '#352746',
+        }}
+      >
 
         {/* NAVIGATION */}
-        <nav className="flex flex-wrap items-center justify-between gap-4 mb-12">
-          <Link href="/" className="text-2xl font-extrabold tracking-tight">
+
+        <nav className="flex flex-wrap items-center justify-between gap-4 mb-10">
+          <Link
+            href="/"
+            className="text-xl font-extrabold tracking-tight"
+          >
             <span className="text-green-500">Git</span>
             <span>ify</span>
             <span className="text-green-500">.</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-3">
+            {/* GRADIENT SELECTOR */}
+
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🎨</span>
+
+              <select
+                value={gradientTheme}
+                onChange={handleGradientChange}
+                className="action-button px-3 py-2.5 rounded-xl text-sm border cursor-pointer"
+                aria-label="Choose gradient theme"
+              >
+                {Object.entries(gradientThemes).map(
+                  ([key, gradient]) => (
+                    <option key={key} value={key}>
+                      {gradient.name}
+                    </option>
+                  )
+                )}
+              </select>
+            </div>
+
+            {/* LIGHT / DARK MODE */}
+
             <button
               onClick={toggleTheme}
               className="action-button px-4 py-2.5 rounded-xl text-sm border"
             >
               {theme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode'}
             </button>
+
+            {/* COPY LINK */}
 
             <button
               onClick={copyLink}
@@ -280,12 +475,16 @@ export default function Dashboard() {
               {copied ? '✓ Copied!' : '🔗 Copy Link'}
             </button>
 
+            {/* SHARE */}
+
             <button
               onClick={shareOnX}
               className="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm"
             >
               Share on X
             </button>
+
+            {/* DOWNLOAD */}
 
             <button
               onClick={downloadDashboard}
@@ -296,27 +495,26 @@ export default function Dashboard() {
           </div>
         </nav>
 
-        {/* MAIN DASHBOARD HEADING */}
-        <section className="mb-12">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        {/* HEADER */}
+
+        <section className="mb-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
             <div>
-              <p className="text-green-500 font-semibold tracking-widest text-sm uppercase mb-4">
-                YOUR DEVELOPER JOURNEY
+              <p className="text-green-400 font-semibold tracking-widest text-sm uppercase mb-3">
+                Your developer journey
               </p>
 
-              <h1 className="text-4xl md:text-6xl font-extrabold mb-4 tracking-tight">
+              <h1 className="text-4xl md:text-6xl font-extrabold mb-3">
                 Your year on
-                <span className="text-green-500"> Gitify.</span>
+                <span className="text-green-400"> Gitify.</span>
               </h1>
 
-              <p className="secondary-text text-lg">
+              <p className="secondary-text">
                 Your GitHub story, on repeat. 🎧
               </p>
-
-              <p className="secondary-text text-sm mt-3">
-                Here's what your {selectedYear} looked like.
-              </p>
             </div>
+
+            {/* YEAR SELECTOR */}
 
             <div>
               <label
@@ -345,6 +543,7 @@ export default function Dashboard() {
         </section>
 
         {/* PROFILE */}
+
         <section className="profile-card rounded-3xl p-6 md:p-8 mb-8 border">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
             <img
@@ -365,7 +564,7 @@ export default function Dashboard() {
                 href={`https://github.com/${encodeURIComponent(username)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-green-500 hover:underline"
+                className="text-green-400 hover:underline"
               >
                 @{username}
               </a>
@@ -375,9 +574,13 @@ export default function Dashboard() {
               </p>
 
               {user.bio && (
-                <p className="secondary-text mt-2">{user.bio}</p>
+                <p className="secondary-text mt-2">
+                  {user.bio}
+                </p>
               )}
             </div>
+
+            {/* DEVELOPER LEVEL */}
 
             <div
               className="text-center rounded-2xl border p-5"
@@ -407,6 +610,7 @@ export default function Dashboard() {
         </section>
 
         {/* STATISTICS */}
+
         <section className="mb-10">
           <div className="mb-5">
             <h2 className="text-2xl font-bold">
@@ -464,6 +668,7 @@ export default function Dashboard() {
         </section>
 
         {/* MONTHLY ACTIVITY */}
+
         <section className="dashboard-panel rounded-3xl p-6 md:p-8 border mb-8">
           <h2 className="text-2xl font-bold mb-2">
             Your coding activity
@@ -485,6 +690,7 @@ export default function Dashboard() {
         </section>
 
         {/* PROGRAMMING LANGUAGES */}
+
         <section className="dashboard-panel rounded-3xl p-6 md:p-8 border mb-8">
           <h2 className="text-2xl font-bold mb-2">
             Your favourite languages
@@ -498,7 +704,9 @@ export default function Dashboard() {
             <div className="space-y-5">
               {languages.slice(0, 6).map((language, index) => {
                 const percentage = Number(
-                  language.percentage ?? language.percent ?? 0
+                  language.percentage ??
+                  language.percent ??
+                  0
                 );
 
                 return (
@@ -515,7 +723,7 @@ export default function Dashboard() {
 
                     <div className="language-track rounded-full h-3 overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-400"
+                        className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-300"
                         style={{
                           width: `${Math.max(
                             0,
@@ -536,9 +744,10 @@ export default function Dashboard() {
         </section>
 
         {/* DEVELOPER HIGHLIGHTS */}
+
         <section className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
           <div className="dashboard-panel rounded-3xl p-6 border">
-            <p className="text-green-500 text-sm font-semibold mb-3">
+            <p className="text-green-400 text-sm font-semibold mb-3">
               YOUR MOST ACTIVE HOUR
             </p>
 
@@ -552,12 +761,13 @@ export default function Dashboard() {
           </div>
 
           <div className="dashboard-panel rounded-3xl p-6 border">
-            <p className="text-green-500 text-sm font-semibold mb-3">
+            <p className="text-green-400 text-sm font-semibold mb-3">
               YOUR DEVELOPER VIBE
             </p>
 
             <h3 className="text-3xl font-extrabold mb-2">
-              {typeof stats.vibe === 'object' && stats.vibe !== null
+              {typeof stats.vibe === 'object' &&
+              stats.vibe !== null
                 ? stats.vibe.label || 'The Builder'
                 : stats.vibe || 'The Builder'}
             </h3>
@@ -569,13 +779,10 @@ export default function Dashboard() {
         </section>
 
         {/* FOOTER */}
+
         <footer className="border-t footer-border pt-6 pb-10 text-center">
           <p className="secondary-text text-sm">
             Made with 💚 for developers · Gitify {selectedYear}
-          </p>
-
-          <p className="secondary-text text-xs mt-2">
-            Your GitHub story, on repeat.
           </p>
 
           <p className="secondary-text text-xs mt-2">
@@ -583,6 +790,7 @@ export default function Dashboard() {
             and may not represent every contribution.
           </p>
         </footer>
+
       </div>
     </main>
   );
