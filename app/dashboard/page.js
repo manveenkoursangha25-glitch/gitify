@@ -342,6 +342,13 @@ export default function Dashboard() {
     ? data.monthlyCommits
     : [];
 
+  // Supports both the wrapped API response and analytics API shape.
+  const hourlyActivity = Array.isArray(data?.hourlyActivity)
+    ? data.hourlyActivity
+    : Array.isArray(data?.run?.hourlyActivity)
+      ? data.run.hourlyActivity
+      : [];
+
   const languages = Array.isArray(data?.languages)
     ? data.languages
     : [];
@@ -387,14 +394,51 @@ export default function Dashboard() {
   );
 
   // ==========================================
-  // FIXED BACKGROUND SELECTION
+  // HOURLY ACTIVITY CALCULATIONS
+  // ==========================================
+
+  const hourlyCounts = Array.from({ length: 24 }, (_, hour) => {
+    const activity = hourlyActivity.find(
+      (item) => Number(item.hour_number) === hour
+    );
+
+    return {
+      hour,
+      commits: Number(activity?.commit_count || 0),
+    };
+  });
+
+  const maxHourlyCommits = Math.max(
+    1,
+    ...hourlyCounts.map((item) => item.commits)
+  );
+
+  const totalHourlyCommits = hourlyCounts.reduce(
+    (sum, item) => sum + item.commits,
+    0
+  );
+
+  const calculatedMostActiveHour = hourlyCounts.reduce(
+    (best, current) =>
+      current.commits > best.commits ? current : best,
+    { hour: 0, commits: 0 }
+  );
+
+  const mostActiveHour =
+    stats.mostActiveHour !== undefined &&
+    stats.mostActiveHour !== null
+      ? Number(stats.mostActiveHour)
+      : calculatedMostActiveHour.commits > 0
+        ? calculatedMostActiveHour.hour
+        : null;
+
+  // ==========================================
+  // BACKGROUND SELECTION
   // ==========================================
 
   const activeGradient =
     gradientThemes[gradientTheme] || gradientThemes.aurora;
 
-  // IMPORTANT: use dark/light because those are the
-  // actual property names in gradientThemes.
   const selectedBackground =
     theme === 'dark'
       ? activeGradient.dark
@@ -410,18 +454,19 @@ export default function Dashboard() {
         theme === 'dark' ? 'dark-theme' : 'light-theme'
       }`}
     >
-      <div
-        id="wrapped-dashboard"
-        className="max-w-6xl mx-auto rounded-3xl p-3 md:p-5"
-        style={{
-          background: selectedBackground,
-          backgroundAttachment: 'scroll',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundRepeat: 'no-repeat',
-          color: theme === 'dark' ? '#ffffff' : '#352746',
-        }}
-      >
+     <div
+  id="wrapped-dashboard"
+  className="max-w-6xl mx-auto rounded-3xl p-3 md:p-5"
+  style={{
+    backgroundImage: selectedBackground,
+    backgroundAttachment: 'scroll',
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    backgroundRepeat: 'no-repeat',
+    color: theme === 'dark' ? '#ffffff' : '#352746',
+  }}
+>
+    
 
         {/* NAVIGATION */}
 
@@ -436,8 +481,6 @@ export default function Dashboard() {
           </Link>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* GRADIENT SELECTOR */}
-
             <div className="flex items-center gap-2">
               <span className="text-lg">🎨</span>
 
@@ -457,16 +500,12 @@ export default function Dashboard() {
               </select>
             </div>
 
-            {/* LIGHT / DARK MODE */}
-
             <button
               onClick={toggleTheme}
               className="action-button px-4 py-2.5 rounded-xl text-sm border"
             >
               {theme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode'}
             </button>
-
-            {/* COPY LINK */}
 
             <button
               onClick={copyLink}
@@ -475,16 +514,12 @@ export default function Dashboard() {
               {copied ? '✓ Copied!' : '🔗 Copy Link'}
             </button>
 
-            {/* SHARE */}
-
             <button
               onClick={shareOnX}
               className="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-sm"
             >
               Share on X
             </button>
-
-            {/* DOWNLOAD */}
 
             <button
               onClick={downloadDashboard}
@@ -513,8 +548,6 @@ export default function Dashboard() {
                 Your GitHub story, on repeat. 🎧
               </p>
             </div>
-
-            {/* YEAR SELECTOR */}
 
             <div>
               <label
@@ -579,8 +612,6 @@ export default function Dashboard() {
                 </p>
               )}
             </div>
-
-            {/* DEVELOPER LEVEL */}
 
             <div
               className="text-center rounded-2xl border p-5"
@@ -685,6 +716,87 @@ export default function Dashboard() {
           ) : (
             <p className="secondary-text py-12 text-center">
               No monthly activity data available.
+            </p>
+          )}
+        </section>
+
+        {/* HOURLY CODING ACTIVITY */}
+
+        <section className="dashboard-panel rounded-3xl p-6 md:p-8 border mb-8">
+          <div className="mb-6">
+            <h2 className="text-2xl font-bold mb-2">
+              Your hourly coding activity
+            </h2>
+
+            <p className="secondary-text text-sm">
+              Discover when you were most active during {selectedYear}.
+            </p>
+          </div>
+
+          {hourlyActivity.length > 0 ? (
+            <>
+              <div className="flex items-end gap-1 sm:gap-2 h-56">
+                {hourlyCounts.map(({ hour, commits }) => {
+                  const height =
+                    (commits / maxHourlyCommits) * 100;
+
+                  return (
+                    <div
+                      key={hour}
+                      className="flex-1 flex flex-col items-center justify-end h-full group"
+                      title={`${String(hour).padStart(2, '0')}:00 — ${commits} commits`}
+                    >
+                      <span className="text-[10px] secondary-text mb-2 opacity-0 group-hover:opacity-100">
+                        {commits}
+                      </span>
+
+                      <div
+                        className="w-full rounded-t-md bg-gradient-to-t from-green-600 to-emerald-300 transition-all duration-300 group-hover:from-green-400 group-hover:to-lime-300"
+                        style={{
+                          height: `${height}%`,
+                          minHeight: commits > 0 ? '4px' : '0px',
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex justify-between mt-3 text-xs secondary-text">
+                <span>12 AM</span>
+                <span>6 AM</span>
+                <span>12 PM</span>
+                <span>6 PM</span>
+                <span>11 PM</span>
+              </div>
+
+              <div className="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-2xl border p-4">
+                  <p className="text-sm secondary-text mb-2">
+                    Total hourly commits
+                  </p>
+
+                  <h3 className="text-2xl font-bold">
+                    {totalHourlyCommits.toLocaleString()}
+                  </h3>
+                </div>
+
+                <div className="rounded-2xl border p-4">
+                  <p className="text-sm secondary-text mb-2">
+                    Most productive hour
+                  </p>
+
+                  <h3 className="text-2xl font-bold text-green-400">
+                    {mostActiveHour !== null
+                      ? `${String(mostActiveHour).padStart(2, '0')}:00`
+                      : '--'}
+                  </h3>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="secondary-text text-center py-12">
+              No hourly activity data available.
             </p>
           )}
         </section>

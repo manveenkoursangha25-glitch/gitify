@@ -1,6 +1,7 @@
 
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import pool from '@/lib/db';
 
 const GITHUB_API = 'https://api.github.com';
 const MAX_REPO_PAGES = 10;
@@ -275,6 +276,291 @@ async function fetchSearchCount(
   );
 
   return data.total_count || 0;
+}
+
+async function saveGitifyData({
+  userData,
+  repos,
+  commits,
+  year,
+  totalCommits,
+  totalPRs,
+  totalIssues,
+  totalStars,
+  longestStreak,
+  mostActiveHour,
+  monthlyCommits,
+  commitsByHour,
+}) {
+  const client = await pool.connect();
+  let runId;
+
+  try {
+    await client.query('BEGIN');
+
+    // 1. Save GitHub user
+    await client.query(
+      `INSERT INTO github_users (
+        github_user_id, username, display_name, avatar_url,
+        profile_location, github_joined_at,
+        followers, following, public_repos, updated_at
+      )
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
+      ON CONFLICT (github_user_id) DO UPDATE SET
+        username = EXCLUDED.username,
+        display_name = EXCLUDED.display_name,
+        avatar_url = EXCLUDED.avatar_url,
+        profile_location = EXCLUDED.profile_location,
+        github_joined_at = EXCLUDED.github_joined_at,
+        followers = EXCLUDED.followers,
+        following = EXCLUDED.following,
+        public_repos = EXCLUDED.public_repos,
+        updated_at = NOW()`,
+      [
+        userData.id,
+        userData.login,
+        userData.name,
+        userData.avatar_url,
+        userData.location,
+        userData.created_at,
+        userData.followers,
+        userData.following,
+        userData.public_repos,
+      ]
+    );
+
+    // 2. Save repositories and their primary languages
+    for (const repo of repos) {
+      let languageId = null;
+
+      if (repo.language) {
+        const languageResult = await client.query(
+          `INSERT INTO languages (language_name)
+           VALUES ($1)
+           ON CONFLICT (language_name)
+           DO UPDATE SET language_name = EXCLUDED.language_name
+           RETURNING language_id`,
+          [repo.language]
+        );
+
+        languageId = languageResult.rows[0].language_id;
+      }
+
+      await client.query(
+        `INSERT INTO repositories (
+          github_repo_id, github_user_id, repository_name,
+          full_name, description, html_url, is_private,
+          stars_count, forks_count, primary_language_id,
+          github_created_at, github_updated_at
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        ON CONFLICT (github_repo_id) DO UPDATE SET
+          repository_name = EXCLUDED.repository_name,
+          full_name = EXCLUDED.full_name,
+          description = EXCLUDED.description,
+          html_url = EXCLUDED.html_url,
+          is_private = EXCLUDED.is_private,
+          stars_count = EXCLUDED.stars_count,
+          forks_count = EXCLUDED.forks_count,
+          primary_language_id = EXCLUDED.primary_language_id,
+          github_updated_at = EXCLUDED.github_updated_at`,
+        [
+          repo.id,
+          userData.id,
+          repo.name,
+          repo.full_name,
+          repo.description,
+          repo.html_url,
+          repo.private,
+          repo.stargazers_count || 0,
+          repo.forks_count || 0,
+          languageId,
+          repo.created_at,
+          repo.updated_at,
+        ]
+      );
+    }
+
+    // 3. Create a collection run
+    const runResult = await client.query(
+      `INSERT INTO collection_runs (
+        github_user_id, collection_year, collection_status
+      )
+      VALUES ($1,$2,'running')
+      RETURNING run_id`,
+      [userData.id, year]
+    );
+
+    runId = runResult.rows[0].run_id;
+
+    // 4. Record repositories included in this run
+    for (const repo of repos) {
+      await client.query(
+        `INSERT INTO collection_run_repositories (
+          run_id, github_repo_id, commits_fetched
+        )
+        VALUES ($1,$2,0)
+        ON CONFLICT (run_id, github_repo_id) DO NOTHING`,
+        [runId, repo.id]
+      );
+    }
+
+    // 5. Save individual commits
+    const savedCommitKeys = new Set();
+
+    for (const item of commits) {
+      const repo = item.repository;
+      const sha = item.sha;
+
+      if (!repo?.id || !sha) continue;
+
+      const date =
+        item.commit?.author?.date ||
+        item.commit?.committer?.date;
+
+      if (!date) continue;
+
+      // Search results can include repositories outside
+      // the user's owned-repository list.
+      await client.query(
+        `INSERT INTO repositories (
+          github_repo_id, github_user_id, repository_name,
+          full_name, html_url, is_private
+        )
+        VALUES ($1,$2,$3,$4,$5,FALSE)
+        ON CONFLICT (github_repo_id) DO NOTHING`,
+        [
+          repo.id,
+          userData.id,
+          repo.name,
+          repo.full_name,
+          repo.html_url,
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO collection_run_repositories (
+          run_id, github_repo_id, commits_fetched
+        )
+        VALUES ($1,$2,0)
+        ON CONFLICT (run_id, github_repo_id) DO NOTHING`,
+        [runId, repo.id]
+      );
+
+      await client.query(
+        `INSERT INTO commits (
+          github_repo_id, commit_sha, author_login,
+          author_date, commit_message, commit_url
+        )
+        VALUES ($1,$2,$3,$4,$5,$6)
+        ON CONFLICT (github_repo_id, commit_sha) DO UPDATE SET
+          author_login = EXCLUDED.author_login,
+          author_date = EXCLUDED.author_date,
+          commit_message = EXCLUDED.commit_message,
+          commit_url = EXCLUDED.commit_url`,
+        [
+          repo.id,
+          sha,
+          item.author?.login || item.commit?.author?.name || null,
+          date,
+          item.commit?.message || null,
+          item.html_url || null,
+        ]
+      );
+
+      const key = `${repo.id}:${sha}`;
+
+      if (!savedCommitKeys.has(key)) {
+        await client.query(
+          `INSERT INTO collection_run_commits (
+            run_id, github_repo_id, commit_sha
+          )
+          VALUES ($1,$2,$3)
+          ON CONFLICT DO NOTHING`,
+          [runId, repo.id, sha]
+        );
+
+        savedCommitKeys.add(key);
+      }
+    }
+
+    // 6. Update per-repository commit counts
+    for (const repo of repos) {
+      const result = await client.query(
+        `SELECT COUNT(*)::INTEGER AS count
+         FROM collection_run_commits
+         WHERE run_id = $1 AND github_repo_id = $2`,
+        [runId, repo.id]
+      );
+
+      await client.query(
+        `UPDATE collection_run_repositories
+         SET commits_fetched = $1
+         WHERE run_id = $2 AND github_repo_id = $3`,
+        [result.rows[0].count, runId, repo.id]
+      );
+    }
+
+    // 7. Save summary metrics
+    await client.query(
+      `INSERT INTO collection_run_metrics (
+        run_id, total_commits, total_repositories,
+        total_pull_requests, total_issues, total_stars,
+        estimated_longest_streak, most_active_hour
+      )
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        runId,
+        totalCommits,
+        repos.length,
+        totalPRs,
+        totalIssues,
+        totalStars,
+        longestStreak,
+        mostActiveHour,
+      ]
+    );
+
+    // 8. Save monthly activity
+    for (let i = 0; i < 12; i++) {
+      await client.query(
+        `INSERT INTO monthly_commit_activity (
+          run_id, month_number, commit_count
+        )
+        VALUES ($1,$2,$3)`,
+        [runId, i + 1, monthlyCommits[i]]
+      );
+    }
+
+    // 9. Save hourly activity
+    for (let i = 0; i < 24; i++) {
+      await client.query(
+        `INSERT INTO hourly_commit_activity (
+          run_id, hour_number, commit_count
+        )
+        VALUES ($1,$2,$3)`,
+        [runId, i, commitsByHour[i]]
+      );
+    }
+
+    // 10. Mark collection as completed
+    await client.query(
+      `UPDATE collection_runs
+       SET collection_status = 'completed',
+           completed_at = NOW()
+       WHERE run_id = $1`,
+      [runId]
+    );
+
+    await client.query('COMMIT');
+
+    return runId;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 // --------------------------------------------------
@@ -572,7 +858,28 @@ export async function GET(request, { params }) {
 
     const commitDataComplete =
       commitResult.complete;
+// --------------------------------------------------
+// SAVE GITHUB DATA TO POSTGRESQL
+// --------------------------------------------------
 
+const collectionRunId = await saveGitifyData({
+  userData,
+  repos,
+  commits,
+  year,
+  totalCommits,
+  totalPRs,
+  totalIssues,
+  totalStars,
+  longestStreak,
+  mostActiveHour,
+  monthlyCommits,
+  commitsByHour,
+});
+
+console.log(
+  `Gitify data saved successfully. Collection run: ${collectionRunId}`
+);
     // --------------------------------------------------
     // FINAL RESPONSE
     // Keep existing frontend response fields.
